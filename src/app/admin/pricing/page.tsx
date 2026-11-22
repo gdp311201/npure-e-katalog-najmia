@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useEffect, useCallback } from 'react'
-import { Tag, Save, Search, RotateCcw, AlertCircle } from 'lucide-react'
+import { Tag, Save, Search, RotateCcw, AlertCircle, TrendingDown } from 'lucide-react'
 import Image from 'next/image'
 
 type PricingItem = {
@@ -12,6 +12,8 @@ type PricingItem = {
   image_url_1: string | null
   current_price: number
   compare_at_price: number | null
+  display_price: number | null
+  so_price: number | null
 }
 
 type VariantOption = { value: string; label: string }
@@ -22,7 +24,8 @@ export default function PricingPage() {
   const [loading, setLoading] = useState(true)
   const [filterVariant, setFilterVariant] = useState('all')
   const [search, setSearch] = useState('')
-  const [editing, setEditing] = useState<Record<string, string>>({})
+  const [editDisplay, setEditDisplay] = useState<Record<string, string>>({})
+  const [editCompare, setEditCompare] = useState<Record<string, string>>({})
   const [saving, setSaving] = useState(false)
   const [result, setResult] = useState<{ ok: number; failed: number } | null>(null)
   const [error, setError] = useState('')
@@ -36,7 +39,6 @@ export default function PricingPage() {
       const data = await res.json()
       if (res.ok) {
         setItems(data.data || [])
-        // Extract variants from items
         const uniqueVariants = Array.from(
           new Set((data.data || []).map((p: PricingItem) => p.variant).filter(Boolean))
         ) as string[]
@@ -64,35 +66,46 @@ export default function PricingPage() {
     )
   })
 
-  const handleFieldChange = (slug: string, value: string) => {
-    setEditing((prev) => ({ ...prev, [slug]: value }))
+  const getOriginalDisplay = (item: PricingItem) =>
+    item.display_price !== null && item.display_price !== undefined
+      ? String(item.display_price)
+      : ''
+
+  const getOriginalCompare = (item: PricingItem) =>
+    item.compare_at_price !== null && item.compare_at_price !== undefined
+      ? String(item.compare_at_price)
+      : ''
+
+  const getEditDisplay = (item: PricingItem) =>
+    editDisplay[item.slug] ?? getOriginalDisplay(item)
+
+  const getEditCompare = (item: PricingItem) =>
+    editCompare[item.slug] ?? getOriginalCompare(item)
+
+  const dirtySlugs = items
+    .filter((item) => {
+      const dispChanged = getEditDisplay(item) !== getOriginalDisplay(item)
+      const compChanged = getEditCompare(item) !== getOriginalCompare(item)
+      return dispChanged || compChanged
+    })
+    .map((item) => item.slug)
+
+  const dirtyCount = dirtySlugs.length
+
+  const handleDisplayChange = (slug: string, value: string) => {
+    setEditDisplay((prev) => ({ ...prev, [slug]: value }))
     setResult(null)
+    setError('')
   }
 
-  const dirtyCount = Object.keys(editing).filter((slug) => {
-    const original = items.find((p) => p.slug === slug)
-    if (!original) return false
-    const editedVal = editing[slug]
-    const originalStr =
-      original.compare_at_price === null || original.compare_at_price === undefined
-        ? ''
-        : String(original.compare_at_price)
-    return editedVal !== originalStr
-  }).length
+  const handleCompareChange = (slug: string, value: string) => {
+    setEditCompare((prev) => ({ ...prev, [slug]: value }))
+    setResult(null)
+    setError('')
+  }
 
   const handleSave = async () => {
-    const dirtySlugs = Object.keys(editing).filter((slug) => {
-      const original = items.find((p) => p.slug === slug)
-      if (!original) return false
-      const editedVal = editing[slug]
-      const originalStr =
-        original.compare_at_price === null || original.compare_at_price === undefined
-          ? ''
-          : String(original.compare_at_price)
-      return editedVal !== originalStr
-    })
-
-    if (dirtySlugs.length === 0) {
+    if (dirtyCount === 0) {
       setError('Tidak ada perubahan untuk disimpan')
       return
     }
@@ -101,11 +114,16 @@ export default function PricingPage() {
     setError('')
 
     const updates = dirtySlugs.map((slug) => {
-      const val = editing[slug].trim()
+      const item = items.find((p) => p.slug === slug)!
+      const displayVal = getEditDisplay(item).trim()
+      const compareVal = getEditCompare(item).trim()
+
       return {
         slug,
+        display_price:
+          displayVal === '' ? null : parseFloat(displayVal.replace(/[^\d.-]/g, '')),
         compare_at_price:
-          val === '' ? null : parseFloat(val.replace(/[^\d.-]/g, '')),
+          compareVal === '' ? null : parseFloat(compareVal.replace(/[^\d.-]/g, '')),
       }
     })
 
@@ -126,8 +144,9 @@ export default function PricingPage() {
       const failedCount = data.results?.filter((r: any) => !r.ok).length || 0
 
       setResult({ ok: okCount, failed: failedCount })
-      setEditing({}) // clear edits
-      fetchPricing() // refresh
+      setEditDisplay({})
+      setEditCompare({})
+      fetchPricing()
     } catch {
       setError('Network error')
     } finally {
@@ -136,13 +155,16 @@ export default function PricingPage() {
   }
 
   const handleReset = () => {
-    setEditing({})
+    setEditDisplay({})
+    setEditCompare({})
     setResult(null)
     setError('')
   }
 
-  const formatRupiah = (n: number) =>
-    'Rp' + Math.round(n || 0).toLocaleString('id-ID')
+  const formatRupiah = (n: number | null | undefined) =>
+    n === null || n === undefined
+      ? '—'
+      : 'Rp' + Math.round(n).toLocaleString('id-ID')
 
   return (
     <div className="space-y-4">
@@ -152,8 +174,8 @@ export default function PricingPage() {
           Harga &amp; Diskon
         </h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          Set harga acuan (HET/MSRP) untuk tampil diskon struck price.
-          Kosongkan untuk produk tanpa diskon.
+          Atur harga jual (display price) &amp; harga acuan (compare-at) per
+          produk. Display price kosong = pakai harga SO.
         </p>
       </div>
 
@@ -161,10 +183,10 @@ export default function PricingPage() {
       <div className="rounded-xl border border-primary/20 bg-primary/5 p-3">
         <p className="text-xs leading-relaxed text-muted-foreground">
           <span className="font-semibold text-foreground">💡 Cara pakai:</span>{' '}
-          Isi <strong>Compare Price</strong> dengan harga acuan resmi (mis. HET
-          NPURE). Kalau lebih besar dari harga jual, katalog otomatis tampil{' '}
-          <span className="line-through">struck</span> + badge diskon. Kosongkan
-          field untuk produk tanpa diskon.
+          <strong>Display Price</strong> = harga yang customer lihat di katalog
+          (kosongkan untuk pakai harga SO otomatis).{' '}
+          <strong>Compare Price</strong> = harga acuan (HET) untuk struck price
+          diskon.
         </p>
       </div>
 
@@ -199,7 +221,7 @@ export default function PricingPage() {
                 filterVariant === v.value
                   ? { backgroundColor: 'var(--theme-primary)' }
                   : {}
-            }
+              }
             >
               {v.label}
             </button>
@@ -277,21 +299,27 @@ export default function PricingPage() {
       ) : (
         <div className="space-y-2">
           {filteredItems.map((item) => {
-            const originalVal =
-              item.compare_at_price === null || item.compare_at_price === undefined
-                ? ''
-                : String(item.compare_at_price)
-            const editedVal = editing[item.slug] ?? originalVal
             const hasDiscount =
               item.compare_at_price !== null &&
-              item.compare_at_price > item.current_price
+              item.compare_at_price > (item.current_price ?? 0)
             const discountPct = hasDiscount
               ? Math.round(
-                  ((item.compare_at_price! - item.current_price) /
+                  ((item.compare_at_price! - (item.current_price ?? 0)) /
                     item.compare_at_price!) *
                     100
                 )
               : 0
+
+            const hasCustomDisplay =
+              item.display_price !== null &&
+              item.display_price !== undefined
+
+            const displayEditVal = getEditDisplay(item)
+            const displayNum = parseFloat(displayEditVal.replace(/[^\d.-]/g, ''))
+            const isAboveSO =
+              !isNaN(displayNum) &&
+              item.so_price !== null &&
+              displayNum > item.so_price
 
             return (
               <div
@@ -320,8 +348,19 @@ export default function PricingPage() {
                   <p className="text-sm font-medium text-foreground truncate">
                     {item.name}
                   </p>
-                  <div className="flex items-center gap-2 text-[11px] text-muted-foreground">
-                    <span>{formatRupiah(item.current_price)}</span>
+                  <div className="flex items-center gap-2 text-[11px] text-muted-foreground flex-wrap">
+                    {/* SO price (original) */}
+                    <span>
+                      SO: {formatRupiah(item.so_price)}
+                    </span>
+                    {/* Current display price (if custom) */}
+                    {hasCustomDisplay && (
+                      <span className="inline-flex items-center gap-0.5 font-medium text-primary">
+                        <TrendingDown className="h-3 w-3" />
+                        {formatRupiah(item.current_price)}
+                      </span>
+                    )}
+                    {/* Discount badge */}
                     {hasDiscount && (
                       <span className="inline-flex items-center gap-0.5 rounded-full bg-rose-100 px-1.5 py-0.5 text-[9px] font-bold text-rose-700">
                         -{discountPct}%
@@ -331,21 +370,46 @@ export default function PricingPage() {
                   </div>
                 </div>
 
-                {/* Compare price input */}
-                <div className="shrink-0">
-                  <label className="mb-0.5 block text-[10px] font-medium text-muted-foreground">
-                    Compare Price
-                  </label>
-                  <input
-                    type="text"
-                    inputMode="numeric"
-                    value={editedVal}
-                    onChange={(e) =>
-                      handleFieldChange(item.slug, e.target.value)
-                    }
-                    placeholder="—"
-                    className="h-9 w-24 rounded-lg border border-border bg-white px-2 text-right text-xs text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
-                  />
+                {/* Edit fields */}
+                <div className="flex flex-col gap-1 shrink-0">
+                  {/* Display price */}
+                  <div className="flex items-center gap-1">
+                    <label className="text-[9px] font-medium text-muted-foreground w-12 shrink-0">
+                      Display
+                    </label>
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      value={displayEditVal}
+                      onChange={(e) => handleDisplayChange(item.slug, e.target.value)}
+                      placeholder={String(item.so_price ?? '')}
+                      className={`h-8 w-24 rounded-lg border bg-white px-2 text-right text-xs text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:ring-1 ${
+                        isAboveSO
+                          ? 'border-amber-400 focus:border-amber-500 focus:ring-amber-500'
+                          : 'border-border focus:border-primary focus:ring-primary'
+                      }`}
+                    />
+                  </div>
+                  {/* Compare price */}
+                  <div className="flex items-center gap-1">
+                    <label className="text-[9px] font-medium text-muted-foreground w-12 shrink-0">
+                      Compare
+                    </label>
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      value={getEditCompare(item)}
+                      onChange={(e) => handleCompareChange(item.slug, e.target.value)}
+                      placeholder="—"
+                      className="h-8 w-24 rounded-lg border border-border bg-white px-2 text-right text-xs text-foreground placeholder:text-muted-foreground/50 focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
+                    />
+                  </div>
+                  {/* Warning: above SO */}
+                  {isAboveSO && (
+                    <p className="text-[9px] text-amber-600">
+                      ⚠ Lebih mahal dari SO
+                    </p>
+                  )}
                 </div>
               </div>
             )
