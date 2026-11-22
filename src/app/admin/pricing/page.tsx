@@ -4,6 +4,15 @@ import { useState, useEffect, useCallback } from 'react'
 import { Tag, Save, Search, RotateCcw, AlertCircle, TrendingDown } from 'lucide-react'
 import Image from 'next/image'
 
+// Format raw digits → "110.000" (Indonesian thousand separator)
+function formatCurrencyInput(digits: string): string {
+  const cleaned = digits.replace(/\D/g, '')
+  if (!cleaned) return ''
+  const num = parseInt(cleaned, 10)
+  if (isNaN(num)) return ''
+  return num.toLocaleString('id-ID')
+}
+
 type PricingItem = {
   slug: string
   name: string
@@ -92,14 +101,17 @@ export default function PricingPage() {
 
   const dirtyCount = dirtySlugs.length
 
+  // Strip non-digits on change — store raw digits in state
   const handleDisplayChange = (slug: string, value: string) => {
-    setEditDisplay((prev) => ({ ...prev, [slug]: value }))
+    const digits = value.replace(/\D/g, '')
+    setEditDisplay((prev) => ({ ...prev, [slug]: digits }))
     setResult(null)
     setError('')
   }
 
   const handleCompareChange = (slug: string, value: string) => {
-    setEditCompare((prev) => ({ ...prev, [slug]: value }))
+    const digits = value.replace(/\D/g, '')
+    setEditCompare((prev) => ({ ...prev, [slug]: digits }))
     setResult(null)
     setError('')
   }
@@ -115,15 +127,15 @@ export default function PricingPage() {
 
     const updates = dirtySlugs.map((slug) => {
       const item = items.find((p) => p.slug === slug)!
-      const displayVal = getEditDisplay(item).trim()
-      const compareVal = getEditCompare(item).trim()
+      const displayVal = getEditDisplay(item) // raw digits
+      const compareVal = getEditCompare(item) // raw digits
 
       return {
         slug,
         display_price:
-          displayVal === '' ? null : parseFloat(displayVal.replace(/[^\d.-]/g, '')),
+          displayVal === '' ? null : parseInt(displayVal, 10) || null,
         compare_at_price:
-          compareVal === '' ? null : parseFloat(compareVal.replace(/[^\d.-]/g, '')),
+          compareVal === '' ? null : parseInt(compareVal, 10) || null,
       }
     })
 
@@ -314,8 +326,15 @@ export default function PricingPage() {
               item.display_price !== null &&
               item.display_price !== undefined
 
-            const displayEditVal = getEditDisplay(item)
-            const displayNum = parseFloat(displayEditVal.replace(/[^\d.-]/g, ''))
+            const displayEditRaw = getEditDisplay(item) // raw digits
+            const compareEditRaw = getEditCompare(item) // raw digits
+
+            // Formatted for display
+            const displayFormatted = formatCurrencyInput(displayEditRaw)
+            const compareFormatted = formatCurrencyInput(compareEditRaw)
+
+            // Warning: display price > SO price
+            const displayNum = displayEditRaw ? parseInt(displayEditRaw, 10) : NaN
             const isAboveSO =
               !isNaN(displayNum) &&
               item.so_price !== null &&
@@ -349,18 +368,15 @@ export default function PricingPage() {
                     {item.name}
                   </p>
                   <div className="flex items-center gap-2 text-[11px] text-muted-foreground flex-wrap">
-                    {/* SO price (original) */}
                     <span>
                       SO: {formatRupiah(item.so_price)}
                     </span>
-                    {/* Current display price (if custom) */}
                     {hasCustomDisplay && (
                       <span className="inline-flex items-center gap-0.5 font-medium text-primary">
                         <TrendingDown className="h-3 w-3" />
                         {formatRupiah(item.current_price)}
                       </span>
                     )}
-                    {/* Discount badge */}
                     {hasDiscount && (
                       <span className="inline-flex items-center gap-0.5 rounded-full bg-rose-100 px-1.5 py-0.5 text-[9px] font-bold text-rose-700">
                         -{discountPct}%
@@ -370,43 +386,61 @@ export default function PricingPage() {
                   </div>
                 </div>
 
-                {/* Edit fields */}
+                {/* Edit fields with Rp prefix + thousand separator */}
                 <div className="flex flex-col gap-1 shrink-0">
                   {/* Display price */}
                   <div className="flex items-center gap-1">
                     <label className="text-[9px] font-medium text-muted-foreground w-12 shrink-0">
                       Display
                     </label>
-                    <input
-                      type="text"
-                      inputMode="numeric"
-                      value={displayEditVal}
-                      onChange={(e) => handleDisplayChange(item.slug, e.target.value)}
-                      placeholder={String(item.so_price ?? '')}
-                      className={`h-8 w-24 rounded-lg border bg-white px-2 text-right text-xs text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:ring-1 ${
-                        isAboveSO
-                          ? 'border-amber-400 focus:border-amber-500 focus:ring-amber-500'
-                          : 'border-border focus:border-primary focus:ring-primary'
-                      }`}
-                    />
+                    <div className="relative">
+                      <span className="pointer-events-none absolute left-1.5 top-1/2 -translate-y-1/2 text-[10px] font-medium text-muted-foreground">
+                        Rp
+                      </span>
+                      <input
+                        type="text"
+                        inputMode="numeric"
+                        value={displayFormatted}
+                        onChange={(e) =>
+                          handleDisplayChange(item.slug, e.target.value)
+                        }
+                        placeholder={
+                          item.so_price
+                            ? item.so_price.toLocaleString('id-ID')
+                            : ''
+                        }
+                        className={`h-8 w-28 rounded-lg border bg-white pl-7 pr-1.5 text-right text-xs text-foreground placeholder:text-muted-foreground/40 focus:outline-none focus:ring-1 ${
+                          isAboveSO
+                            ? 'border-amber-400 focus:border-amber-500 focus:ring-amber-500'
+                            : 'border-border focus:border-primary focus:ring-primary'
+                        }`}
+                      />
+                    </div>
                   </div>
                   {/* Compare price */}
                   <div className="flex items-center gap-1">
                     <label className="text-[9px] font-medium text-muted-foreground w-12 shrink-0">
                       Compare
                     </label>
-                    <input
-                      type="text"
-                      inputMode="numeric"
-                      value={getEditCompare(item)}
-                      onChange={(e) => handleCompareChange(item.slug, e.target.value)}
-                      placeholder="—"
-                      className="h-8 w-24 rounded-lg border border-border bg-white px-2 text-right text-xs text-foreground placeholder:text-muted-foreground/50 focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
-                    />
+                    <div className="relative">
+                      <span className="pointer-events-none absolute left-1.5 top-1/2 -translate-y-1/2 text-[10px] font-medium text-muted-foreground">
+                        Rp
+                      </span>
+                      <input
+                        type="text"
+                        inputMode="numeric"
+                        value={compareFormatted}
+                        onChange={(e) =>
+                          handleCompareChange(item.slug, e.target.value)
+                        }
+                        placeholder=""
+                        className="h-8 w-28 rounded-lg border border-border bg-white pl-7 pr-1.5 text-right text-xs text-foreground placeholder:text-muted-foreground/40 focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
+                      />
+                    </div>
                   </div>
                   {/* Warning: above SO */}
                   {isAboveSO && (
-                    <p className="text-[9px] text-amber-600">
+                    <p className="text-[9px] text-amber-600 pl-[52px]">
                       ⚠ Lebih mahal dari SO
                     </p>
                   )}
