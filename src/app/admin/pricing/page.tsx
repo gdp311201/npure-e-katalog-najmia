@@ -343,7 +343,7 @@ export default function PricingPage() {
             return (
               <div
                 key={item.slug}
-                className="flex items-center gap-3 rounded-xl border border-border/60 bg-card p-3"
+                className="flex items-start gap-3 rounded-xl border border-border/60 bg-card p-3"
               >
                 {/* Image */}
                 {item.image_url_1 ? (
@@ -364,7 +364,7 @@ export default function PricingPage() {
 
                 {/* Info */}
                 <div className="flex-1 min-w-0">
-                  <p className="text-sm font-medium text-foreground truncate">
+                  <p className="text-sm font-medium text-foreground break-words leading-snug">
                     {item.name}
                   </p>
                   <div className="flex items-center gap-2 text-[11px] text-muted-foreground flex-wrap">
