@@ -51,6 +51,8 @@ export interface CatalogProduct {
   warnings: string | null
   compare_at_price: number | null
   new_release_until: string | null
+  display_price: number | null
+  so_price: number | null
 }
 
 export interface CatalogSettings {
