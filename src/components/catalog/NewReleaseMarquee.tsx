@@ -35,14 +35,14 @@ export function NewReleaseMarquee() {
   const duration = Math.max(products.length * 8, 16)
 
   return (
-    <div className="sticky top-14 z-30 border-b border-border/40 shadow-sm bg-gradient-to-r from-amber-50/40 via-white to-white">
+    <div className="sticky top-14 z-30 bg-white border-b border-border/40 shadow-sm">
       <div className="flex items-center">
-        {/* Fixed label — "NEW!!" with pulsing Sparkles */}
+        {/* Fixed label — "NEW!!" */}
         <div
           className="shrink-0 flex items-center gap-1 px-2.5 py-2.5 text-primary-foreground"
           style={{ backgroundColor: 'var(--theme-primary)' }}
         >
-          <Sparkles className="h-3.5 w-3.5 shrink-0 animate-pulse" />
+          <Sparkles className="h-3.5 w-3.5 shrink-0" />
           <span className="text-[10px] font-bold uppercase tracking-wider">
             NEW!!
           </span>
