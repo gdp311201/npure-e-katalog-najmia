@@ -35,16 +35,16 @@ export function NewReleaseMarquee() {
   const duration = Math.max(products.length * 8, 16)
 
   return (
-    <div className="sticky top-14 z-30 bg-white border-b border-border/40 shadow-sm">
+    <div className="sticky top-14 z-30 border-b border-border/40 shadow-sm bg-gradient-to-r from-amber-50/40 via-white to-white">
       <div className="flex items-center">
-        {/* Fixed label — doesn't scroll */}
+        {/* Fixed label — "NEW!!" with pulsing Sparkles */}
         <div
           className="shrink-0 flex items-center gap-1 px-2.5 py-2.5 text-primary-foreground"
           style={{ backgroundColor: 'var(--theme-primary)' }}
         >
-          <Sparkles className="h-4 w-4 shrink-0" />
-          <span className="text-[11px] font-bold uppercase tracking-wider hidden sm:inline">
-            Terbaru
+          <Sparkles className="h-3.5 w-3.5 shrink-0 animate-pulse" />
+          <span className="text-[10px] font-bold uppercase tracking-wider">
+            NEW!!
           </span>
         </div>
 
@@ -62,7 +62,7 @@ export function NewReleaseMarquee() {
               <Link
                 key={`${p.slug}-${idx}`}
                 href={`/produk/${p.slug}`}
-                className="flex items-center gap-2 shrink-0 rounded-lg bg-secondary/40 px-2.5 py-1.5 transition hover:bg-secondary/70 active:scale-95"
+                className="flex items-center gap-2 shrink-0 rounded-lg bg-secondary/40 px-2.5 py-1.5 transition hover:bg-secondary/70 hover:shadow-sm active:scale-95"
               >
                 {p.image_url_1 && (
                   <div className="relative h-8 w-8 shrink-0 overflow-hidden rounded-md bg-secondary">
