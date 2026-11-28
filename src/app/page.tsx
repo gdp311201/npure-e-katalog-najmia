@@ -10,7 +10,7 @@ import { ProductCard } from '@/components/catalog/ProductCard'
 import { EmptyState } from '@/components/catalog/EmptyState'
 import { Skeleton } from '@/components/ui/skeleton'
 import { ProductFocusSection } from '@/components/catalog/ProductFocusSection'
-import { NewReleaseSection } from '@/components/catalog/NewReleaseSection'
+import { NewReleaseMarquee } from '@/components/catalog/NewReleaseMarquee'
 import {
   getCatalogSettings,
   getCatalogProducts,
@@ -124,7 +124,7 @@ export default function HomePage() {
         if (!matches) return false
       }
       if (filters.variant !== 'all' && p.variant !== filters.variant) return false
-      if (filters.productType !== 'all' && p.product_type !== filters.productType) return false
+      if (filters.productType !== 'all' && p.productType !== filters.productType) return false
       if (filters.inStockOnly && !p.in_stock) return false
       // Promo filter: compare_at_price must exist and be > current_price
       if (filters.showPromoOnly) {
@@ -216,6 +216,9 @@ export default function HomePage() {
         logoUrl={NPURE_LOGO_URL}
       />
 
+      {/* New Release marquee — sticky below header, auto-scroll */}
+      <NewReleaseMarquee />
+
       <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6">
         {settings.shipping_info && (
           <div className="mb-5 rounded-xl border border-border/60 bg-secondary/60 p-3 sm:p-4">
@@ -228,9 +231,6 @@ export default function HomePage() {
 
         {/* Product Focus section — monthly highlighted products */}
         {!showEmptyState && <ProductFocusSection />}
-
-        {/* New Release section — auto-expiry by date (excludes focus products) */}
-        {!showEmptyState && <NewReleaseSection />}
 
         {/* Quiz CTA banner */}
         {!showEmptyState && (
