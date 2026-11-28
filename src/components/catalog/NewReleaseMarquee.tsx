@@ -35,7 +35,7 @@ export function NewReleaseMarquee() {
   const duration = Math.max(products.length * 8, 16)
 
   return (
-    <div className="sticky top-16 z-30 bg-white border-b border-border/40 shadow-sm">
+    <div className="sticky top-14 z-30 bg-white border-b border-border/40 shadow-sm">
       <div className="flex items-center">
         {/* Fixed label — doesn't scroll */}
         <div
